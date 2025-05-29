@@ -1,0 +1,107 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,amsthm,enumitem}
+\usepackage[a4paper,margin=1in]{geometry}
+
+\title{Exercise 2.7: Generalized Peterson's Algorithm for $n$ Processes}
+\author{Kevin Bell and Stefano Vara}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Problem Recap}
+Consider the generalization of Peterson's mutual exclusion algorithm for $n \geq 2$ processes. Each process passes through $n$ levels before acquiring the critical section, using shared arrays $y[1..n-1]$ and $p[1..n]$ as described.
+
+\vspace{0.5em}
+\noindent\textbf{Pseudocode for process $i$:}
+\begin{verbatim}
+while true do
+    ... noncritical section ...
+    forall j = 1, ..., n-1 do
+        p[i] := j;
+        y[j] := i;
+        wait until (y[j] ≠ i) ∨ (for all k ≠ i: p[k] < j)
+    od
+    ... critical section ...
+    p[i] := 0;
+od
+\end{verbatim}
+
+\section*{(a) Program graph for process $i$}
+The program graph models the control flow for process $i$:
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Locations:}
+    \begin{itemize}
+        \item $\mathsf{NCS}$: noncritical section
+        \item $\mathsf{L}_1, \mathsf{L}_2, \ldots, \mathsf{L}_{n-1}$: waiting at levels $1$ to $n-1$
+        \item $\mathsf{CS}$: critical section
+    \end{itemize}
+    \item \textbf{Transitions:}
+    \begin{itemize}
+        \item $\mathsf{NCS} \rightarrow \mathsf{L}_1$: Exiting the noncritical section to start entry protocol.
+        \item $\mathsf{L}_j \rightarrow \mathsf{L}_{j+1}$, $1 \leq j < n-1$: Assign $p[i] := j$, $y[j] := i$, and wait until $(y[j] \neq i) \vee (\forall k \neq i:\, p[k] < j)$.
+        \item $\mathsf{L}_{n-1} \rightarrow \mathsf{CS}$: After level $n-1$, enter the critical section.
+        \item $\mathsf{CS} \rightarrow \mathsf{NCS}$: Exit CS, assign $p[i] := 0$.
+    \end{itemize}
+\end{itemize}
+
+\noindent The overall flow is as follows:
+\[
+\mathsf{NCS} \rightarrow \mathsf{L}_1 \rightarrow \mathsf{L}_2 \rightarrow \cdots \rightarrow \mathsf{L}_{n-1} \rightarrow \mathsf{CS} \rightarrow \mathsf{NCS}
+\]
+
+\section*{(b) Number of states in the parallel composition of $n$ processes}
+
+Let us enumerate all states (including unreachable ones):
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Local control states:} Each process has $n+1$ locations ($\mathsf{NCS}$, $\mathsf{CS}$, and $n-1$ waiting levels).
+    \item \textbf{Shared variables:}
+    \begin{itemize}
+        \item $p[1..n]$: Each $p[i] \in \{0, 1, ..., n-1\} \rightarrow n$ choices, $n$ variables: $n^n$
+        \item $y[1..n-1]$: Each $y[j] \in \{1, ..., n\} \rightarrow n$ choices, $n-1$ variables: $n^{n-1}$
+    \end{itemize}
+\end{itemize}
+
+\noindent \textbf{Total number of states:}
+\[
+(n+1)^n \cdot n^n \cdot n^{n-1} = (n+1)^n \cdot n^{2n-1}
+\]
+
+\section*{(c) Proof of mutual exclusion for $n$ processes}
+
+\textbf{Claim:} At most one process can be in the critical section at any time.
+
+\textbf{Proof:} Suppose, for contradiction, that two distinct processes $i$ and $k$ are both in the critical section.
+
+\begin{itemize}
+    \item To enter $\mathsf{CS}$, process $i$ must pass all levels up to $n-1$.
+    \item At each level $j$, process $i$ waits until either $y[j] \neq i$ (someone else has priority) or all $p[k] < j$ for $k \neq i$ (all others at lower levels).
+    \item At level $n-1$, both $i$ and $k$ would have set $y[n-1]$ to their own IDs, but the last one to set $y[n-1]$ overwrites the previous value.
+    \item Thus, only one process (the last writer) will have $y[n-1] = i$ (or $k$). The other will have $y[n-1] \neq i$ (or $k$) and cannot proceed.
+\end{itemize}
+
+\noindent Thus, both $i$ and $k$ cannot be in $\mathsf{CS}$ simultaneously. \hfill$\Box$
+
+\section*{(d) Prove it is impossible for all processes to be waiting in the for-iteration}
+
+Suppose all $n$ processes are simultaneously stuck in some level $j$, each waiting for its guard to be satisfied.
+
+\begin{itemize}
+    \item Each process $i$ waits for $(y[j] \neq i)$ or $(\forall k \neq i: p[k] < j)$.
+    \item Since $y[j]$ must be set to some $i$, one process must have been the last to write $y[j]$.
+    \item For that process $i$, $y[j]=i$, and its wait condition reduces to $(\forall k \neq i: p[k] < j)$.
+    \item But all other processes are at level $j$, so $p[k]=j$ for $k \neq i$, so the condition fails.
+    \item However, only one process can be the last to write $y[j]$. By the structure of the algorithm, processes cannot be cyclically waiting forever, as eventually at least one process will proceed, breaking the deadlock.
+\end{itemize}
+
+Therefore, it is impossible for all processes to be simultaneously stuck in the for-iteration.
+
+\section*{(e) Can a process be postponed forever (starvation)?}
+
+\textbf{No}, starvation is not possible.
+
+If a process $i$ wants to enter the critical section, it progresses through levels $1$ to $n-1$. At each level, if it is delayed, this is only because another process is currently ahead at that level. However, the level mechanism enforces that every process must eventually pass through lower levels, and no process can remain indefinitely ahead at all levels. Eventually, all other processes will drop to level $0$, allowing $i$ to proceed. Thus, the algorithm is starvation-free.
+
+\end{document}
